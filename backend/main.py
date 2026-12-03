@@ -9,6 +9,7 @@ import asyncio
 from model import SkinClassifier
 from PIL import Image    
 import uvicorn
+from admin import router as admin_router
 
 app = FastAPI()
 
@@ -90,6 +91,17 @@ async def read_doc():
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Page not found")
 
+@app.get("/admin")
+async def read_admin():
+    try:
+        content = get_page_with_components("admin.html")
+        return HTMLResponse(content, headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Page not found")
+
+# Admin-API und Lebenslauf-Auslieferung (/cv/pdf)
+app.include_router(admin_router)
+
 # bilder zur Vorschau bereitstellen
 app.mount("/scanner/previews", StaticFiles(directory=UPLOAD_DIR), name="previews")
 
@@ -153,4 +165,5 @@ async def cleanup_temp_file(path: str, delay: int = 60):
         print(f"Error cleaning up {path}: {e}")
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=80)
+    # proxy_headers: echte Client-IP/HTTPS-Schema vom Reverse Proxy uebernehmen (Rate-Limit, Secure-Cookie)
+    uvicorn.run(app, host="0.0.0.0", port=80, proxy_headers=True, forwarded_allow_ips="*")

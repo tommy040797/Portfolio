@@ -45,6 +45,12 @@ WORKDIR /app/backend
 # Create uploads directory explicitly
 RUN mkdir -p temp_uploads
 
+# Persistentes Datenverzeichnis (Admin-Passwort, Session-Secret, hochgeladener Lebenslauf)
+# Wird beim Deploy per -v /opt/portfolio-data:/app/data eingebunden
+ENV DATA_DIR=/app/data
+RUN mkdir -p /app/data
+VOLUME ["/app/data"]
+
 # Command to run the application
 # Using python directly to run the __main__ block in main.py
 CMD ["python", "main.py"]

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Admin | Thomas Gerum Portfolio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/resource/style.css">
+</head>
+<body class="min-h-screen flex flex-col">
+    <!-- HEADER_PLACEHOLDER -->
+
+    <main class="flex-grow py-12 px-6 flex flex-col items-center">
+        <div class="max-w-5xl w-full">
+            <header class="mb-10 flex justify-between items-end">
+                <div>
+                    <h2 class="text-[12px] font-bold text-muted tracking-[0.4em] uppercase mb-2">Admin</h2>
+                    <h1 class="text-4xl font-black tracking-tighter">LEBENSLAUF VERWALTEN</h1>
+                </div>
+                <button id="logout-btn" class="hidden text-xs font-bold tracking-widest text-gray-500 hover:text-white transition-colors">
+                    LOGOUT
+                </button>
+            </header>
+
+            <div id="loading" class="text-muted text-sm">Lade…</div>
+
+            <!-- Login / Ersteinrichtung -->
+            <section id="auth-view" class="hidden max-w-md mx-auto">
+                <form id="auth-form" class="card-bg rounded-[2rem] p-10">
+                    <h3 id="auth-title" class="text-2xl font-bold tracking-tight mb-2">Anmelden</h3>
+                    <p id="auth-hint" class="text-muted text-sm mb-8">Bitte Admin-Passwort eingeben.</p>
+
+                    <input id="password" type="password" autocomplete="current-password" required
+                        placeholder="Passwort"
+                        class="w-full mb-4 px-5 py-4 rounded-2xl bg-[#0a0a0a] border border-muted focus:border-green-500 outline-none transition-colors">
+                    <input id="password-confirm" type="password" autocomplete="new-password"
+                        placeholder="Passwort wiederholen"
+                        class="hidden w-full mb-4 px-5 py-4 rounded-2xl bg-[#0a0a0a] border border-muted focus:border-green-500 outline-none transition-colors">
+
+                    <button id="auth-submit" type="submit"
+                        class="accent-green w-full py-4 rounded-2xl font-bold tracking-tight hover:scale-[1.01] active:scale-[0.99] transition-all">
+                        ANMELDEN
+                    </button>
+                </form>
+            </section>
+
+            <!-- Verwaltung -->
+            <section id="admin-view" class="hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                    <div class="card-bg rounded-[2rem] p-8 lg:col-span-1 flex flex-col">
+                        <p class="text-[10px] font-bold tracking-[0.2em] text-muted uppercase mb-3">Aktueller Stand</p>
+                        <p id="cv-updated" class="text-2xl font-bold tracking-tight mb-1">–</p>
+                        <p id="cv-meta" class="text-muted text-sm mb-8"></p>
+
+                        <form id="upload-form" class="mt-auto">
+                            <label id="drop-zone" for="cv-file"
+                                class="upload-zone block border border-dashed border-muted rounded-[1.5rem] p-8 text-center cursor-pointer mb-4">
+                                <span class="block text-2xl mb-2">↑</span>
+                                <span id="file-label" class="block text-sm text-muted">Neue PDF auswählen oder hierher ziehen</span>
+                            </label>
+                            <input id="cv-file" type="file" accept="application/pdf,.pdf" class="hidden">
+                            <button id="upload-btn" type="submit" disabled
+                                class="accent-green w-full py-4 rounded-2xl font-bold tracking-tight transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+                                LEBENSLAUF ERSETZEN
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="cv-card-bg rounded-[2rem] overflow-hidden shadow-2xl lg:col-span-2">
+                        <iframe id="cv-preview" title="Lebenslauf-Vorschau" class="w-full bg-white" style="height: calc(100vh - 320px); min-height: 480px;"></iframe>
+                    </div>
+                </div>
+            </section>
+
+            <div id="message" class="hidden mt-6 p-5 rounded-2xl text-sm font-bold tracking-tight text-center"></div>
+        </div>
+    </main>
+
+    <!-- FOOTER_PLACEHOLDER -->
+
+    <script>
+        const $ = (id) => document.getElementById(id);
+        let setupMode = false;
+
+        function showMessage(text, ok = false) {
+            const el = $('message');
+            el.textContent = text;
+            el.className = 'mt-6 p-5 rounded-2xl text-sm font-bold tracking-tight text-center border ' +
+                (ok ? 'bg-green-500/10 border-green-500/20 text-green-500'
+                    : 'bg-red-500/10 border-red-500/20 text-red-500');
+        }
+
+        function hideMessage() { $('message').classList.add('hidden'); }
+
+        async function api(url, options = {}) {
+            const res = await fetch(url, { credentials: 'same-origin', ...options });
+            let data = {};
+            try { data = await res.json(); } catch (_) {}
+            if (!res.ok) throw new Error(data.detail || `Fehler (${res.status})`);
+            return data;
+        }
+
+        function formatDate(iso) {
+            return new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+        }
+
+        function renderCv(cv) {
+            if (!cv || !cv.exists) {
+                $('cv-updated').textContent = 'Kein Lebenslauf';
+                $('cv-meta').textContent = '';
+                $('cv-preview').removeAttribute('src');
+                return;
+            }
+            $('cv-updated').textContent = formatDate(cv.updated_at);
+            $('cv-meta').textContent = `${(cv.size / 1024).toFixed(0)} KB · ` +
+                (cv.custom ? 'hochgeladen' : 'Standard aus dem Repository');
+            $('cv-preview').src = '/cv/pdf?t=' + Date.now();
+        }
+
+        function showAuth(isSetup) {
+            setupMode = isSetup;
+            $('auth-view').classList.remove('hidden');
+            $('admin-view').classList.add('hidden');
+            $('logout-btn').classList.add('hidden');
+            $('auth-title').textContent = isSetup ? 'Ersteinrichtung' : 'Anmelden';
+            $('auth-hint').textContent = isSetup
+                ? 'Lege das Admin-Passwort fest (mindestens 8 Zeichen).'
+                : 'Bitte Admin-Passwort eingeben.';
+            $('auth-submit').textContent = isSetup ? 'PASSWORT FESTLEGEN' : 'ANMELDEN';
+            $('password').autocomplete = isSetup ? 'new-password' : 'current-password';
+            $('password-confirm').classList.toggle('hidden', !isSetup);
+            $('password-confirm').required = isSetup;
+            $('password').focus();
+        }
+
+        function showAdmin(cv) {
+            $('auth-view').classList.add('hidden');
+            $('admin-view').classList.remove('hidden');
+            $('logout-btn').classList.remove('hidden');
+            renderCv(cv);
+        }
+
+        async function refresh() {
+            try {
+                const status = await api('/admin/api/status');
+                if (status.authenticated) showAdmin(status.cv);
+                else showAuth(status.setup_required);
+            } catch (err) {
+                showMessage(err.message);
+            } finally {
+                $('loading').classList.add('hidden');
+            }
+        }
+
+        $('auth-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideMessage();
+            const password = $('password').value;
+            if (setupMode && password !== $('password-confirm').value) {
+                showMessage('Die Passwörter stimmen nicht überein.');
+                return;
+            }
+            $('auth-submit').disabled = true;
+            try {
+                await api(setupMode ? '/admin/api/setup' : '/admin/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password }),
+                });
+                $('password').value = '';
+                $('password-confirm').value = '';
+                await refresh();
+            } catch (err) {
+                showMessage(err.message);
+            } finally {
+                $('auth-submit').disabled = false;
+            }
+        });
+
+        $('logout-btn').addEventListener('click', async () => {
+            await api('/admin/api/logout', { method: 'POST' }).catch(() => {});
+            hideMessage();
+            await refresh();
+        });
+
+        function selectFile(file) {
+            if (!file) return;
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            $('cv-file').files = dt.files;
+            $('file-label').textContent = file.name;
+            $('upload-btn').disabled = false;
+        }
+
+        $('cv-file').addEventListener('change', (e) => selectFile(e.target.files[0]));
+
+        const dropZone = $('drop-zone');
+        ['dragover', 'dragenter'].forEach((t) => dropZone.addEventListener(t, (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-green-500');
+        }));
+        ['dragleave', 'drop'].forEach((t) => dropZone.addEventListener(t, (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-green-500');
+        }));
+        dropZone.addEventListener('drop', (e) => selectFile(e.dataTransfer.files[0]));
+
+        $('upload-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideMessage();
+            const file = $('cv-file').files[0];
+            if (!file) return;
+            const formData = new FormData();
+            formData.append('file', file);
+            $('upload-btn').disabled = true;
+            $('upload-btn').textContent = 'WIRD HOCHGELADEN…';
+            try {
+                const data = await api('/admin/api/cv', { method: 'POST', body: formData });
+                renderCv(data.cv);
+                showMessage('Lebenslauf wurde aktualisiert.', true);
+                $('cv-file').value = '';
+                $('file-label').textContent = 'Neue PDF auswählen oder hierher ziehen';
+            } catch (err) {
+                if (err.message === 'Nicht angemeldet') await refresh();
+                showMessage(err.message);
+                $('upload-btn').disabled = false;
+            } finally {
+                $('upload-btn').textContent = 'LEBENSLAUF ERSETZEN';
+            }
+        });
+
+        refresh();
+    </script>
+</body>
+</html>

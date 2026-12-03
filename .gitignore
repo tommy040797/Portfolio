@@ -1,6 +1,8 @@
 # Byte-compiled / optimized / DLL files
 backend/temp_uploads/*
 !backend/temp_uploads/.gitkeep
+# Persistente Admin-Daten (Passwort-Hash, Session-Secret, hochgeladener Lebenslauf)
+data/
 __pycache__/
 *.py[codz]
 *$py.class

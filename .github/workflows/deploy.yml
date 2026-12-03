@@ -73,5 +73,7 @@ jobs:
             sudo docker system prune -af
             
             # Pull and run the new image with auto-restart policy
+            # /opt/portfolio-data bleibt ueber Deploys erhalten (Admin-Passwort, hochgeladener Lebenslauf)
+            sudo mkdir -p /opt/portfolio-data
             sudo docker pull $IMAGE_PATH
-            sudo docker run -d --name image-processor --restart always -p 8080:80 $IMAGE_PATH
+            sudo docker run -d --name image-processor --restart always -p 8080:80 -v /opt/portfolio-data:/app/data $IMAGE_PATH
