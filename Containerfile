@@ -27,8 +27,9 @@ ENV LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libgomp.so.1:/usr/lib/aarch64-linux-gn
 # Copy requirements first for better caching
 COPY requirements.txt .
 
-# Install dependencies (on ARM64, the standard index works best for Torch)
+# Install CPU-only PyTorch first to avoid multi-GB NVIDIA/CUDA packages, then remaining requirements
 RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchvision && \
     pip install --no-cache-dir -r requirements.txt
 
 # Copy the application code
