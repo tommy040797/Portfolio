@@ -1,6 +1,5 @@
-# Start with the stable Debian Bookworm based image
-# This is crucial for PyTorch binary compatibility (GLIBC)
-FROM python:3.11-slim-bookworm
+# Start with the latest official Python slim image
+FROM python:slim
 
 # Set working directory
 WORKDIR /app
@@ -16,7 +15,7 @@ RUN apt-get update && \
     libopenblas0 \
     libopenblas-dev \
     libgl1 \
-    libglib2.0-0 \
+    libglib2.0-0t64 \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Fixes for "Illegal Instruction" (SIGILL) on Raspberry Pi 4
